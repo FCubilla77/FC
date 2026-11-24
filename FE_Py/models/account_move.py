@@ -9,6 +9,41 @@ from .fe_py_licencia import fe_py_licencia_verificar
 _logger = logging.getLogger(__name__)
 
 
+# Datos del exportador que exige el Decreto N° 10797/2013 art. 20 num. 15,
+# EN EL ORDEN en que la Nota Técnica N° 007 manda informarlos dentro de
+# dInfoFisc. El mismo orden se usa en el KuDE, para que el papel y el
+# archivo no puedan decir cosas distintas.
+#
+#   campo    : campo de account.move, o None si el dato no necesita uno
+#   etiqueta : texto que encabeza el dato, tanto en dInfoFisc como en el KuDE
+#   exigir   : interruptor de fe_py.configuracion que lo vuelve obligatorio
+#              al Confirmar; None = se exige siempre en una exportación
+FE_PY_EXPORTACION = (
+    (None, 'Tipo de Operación', None),                                  # (a)
+    ('invoice_incoterm_id', 'Condición de Negociación', None),          # (b)
+    ('fe_py_pais_destino_id', 'País de Destino',
+     'exigir_pais_destino'),                                            # (c)
+    ('fe_py_empresa_fletera_id', 'Empresa Fletera o Exportador Nacional',
+     'exigir_empresa_fletera'),                                         # (d)
+    ('fe_py_agente_transporte_id', 'Agente de Transporte',
+     'exigir_agente_transporte'),                                       # (e)
+    ('fe_py_instrucciones_pago', 'Instrucción del Pago',
+     'exigir_instrucciones_pago'),                                      # (f)
+    ('fe_py_conocimiento_embarque', 'N° de Conocimientos de Embarque',
+     'exigir_conocimiento_embarque'),                                   # (g)
+    ('fe_py_manifiesto_carga', 'N° de Manifiesto Internacional de Carga',
+     'exigir_manifiesto_carga'),                                        # (h)
+    ('fe_py_barcaza_remolcador', 'Número de Barcaza o Remolcador',
+     'exigir_barcaza_remolcador'),                                      # (i)
+)
+
+# (a) es fijo: no hay nada que cargar ni que elegir.
+FE_PY_EXPORTACION_TIPO_OPERACION = 'Exportación'
+
+# Largo máximo de dInfoFisc (B006, A 1-3000).
+FE_PY_INFO_FISCO_MAX = 3000
+
+
 class AccountMove(models.Model):
     _inherit = 'account.move'
 
@@ -154,6 +189,73 @@ class AccountMove(models.Model):
         help='Opcional (Nota Técnica N° 20). Código proveído por la DNCP.',
     )
 
+    # -- Exportación (dInfoFisc, B006) — solo B2F ------------------------
+    #
+    # SIFEN todavía NO habilitó la Factura Electrónica de Exportación: el
+    # Manual Técnico v150 marca iTiDE=2 como "(Futuro)" y eliminó de su
+    # cuerpo el grupo E2 que la describía. Según la Nota Técnica N° 007
+    # (01/02/2022), hasta que se defina ese documento la exportación se
+    # emite como Factura Electrónica común (iTiDE=1) y los datos del
+    # exportador van en dInfoFisc, "en este orden", conforme al Decreto
+    # N° 10797/2013 art. 20 num. 15.
+    #
+    # Dos de los diez datos del Decreto no necesitan campo propio:
+    #   (a) Tipo de Operación -> siempre "Exportación"
+    #   (b) Condición de Negociación -> invoice_incoterm_id, nativo de Odoo
+    # --------------------------------------------------------------------
+    fe_py_es_b2f = fields.Boolean(
+        related='fe_py_tipo_operacion_id.es_b2f', string='Es B2F',
+        help='Auxiliar para mostrar u ocultar el bloque de Exportación.',
+    )
+    fe_py_pais_destino_id = fields.Many2one(
+        'res.country', string='FEPy País de Destino', copy=False,
+        compute='_compute_fe_py_pais_destino', store=True, readonly=False,
+        help='País al que se envía la mercadería. Se propone el País del '
+             'Cliente y queda editable: la mercadería puede ir a un país '
+             'distinto del domicilio del comprador.',
+    )
+    fe_py_empresa_fletera_id = fields.Many2one(
+        'res.partner', string='FEPy Empresa Fletera o Exportador Nacional',
+        copy=False, ondelete='restrict',
+    )
+    fe_py_agente_transporte_id = fields.Many2one(
+        'res.partner', string='FEPy Agente de Transporte',
+        copy=False, ondelete='restrict',
+    )
+    fe_py_instrucciones_pago = fields.Text(
+        string='FEPy Instrucciones de Pago', copy=False,
+        help='Beneficiario, Banco, N° de cuenta, Código SWIFT, Cartas de '
+             'Crédito u otro.',
+    )
+    fe_py_conocimiento_embarque = fields.Char(
+        string='FEPy N° de Conocimiento de Embarque', copy=False,
+        help='Si son varios, separarlos con coma.',
+    )
+    fe_py_manifiesto_carga = fields.Char(
+        string='FEPy N° de Manifiesto Internacional de Carga', copy=False,
+        help='Si son varios, separarlos con coma.',
+    )
+    fe_py_barcaza_remolcador = fields.Text(
+        string='FEPy N° de Barcaza o Remolcador', copy=False,
+        help='Solo en flete internacional: número de la barcaza o '
+             'remolcador, más descripción y cantidad del bien transportado.',
+    )
+    fe_py_info_fisco = fields.Text(
+        string='FEPy Información de Interés del Fisco', copy=False,
+        help='Texto libre que se informa como dInfoFisc (B006) y se imprime '
+             'en el KuDE.\n\n'
+             'En una exportación se agrega al final del bloque que FE_Py '
+             'arma solo, y cubre el punto (j) del Decreto ("las demás '
+             'informaciones que sean fijadas por la Administración '
+             'Tributaria").',
+    )
+
+    @api.depends('partner_id', 'partner_id.country_id')
+    def _compute_fe_py_pais_destino(self):
+        for move in self:
+            if not move.fe_py_pais_destino_id:
+                move.fe_py_pais_destino_id = move.partner_id.country_id or False
+
     # -- Crédito por cuotas (gCuotas, E650-E659) -------------------------
     fe_py_condicion_credito = fields.Selection(
         related='invoice_payment_term_id.fe_py_condicion_credito',
@@ -243,6 +345,62 @@ class AccountMove(models.Model):
             journals |= extra
         return journals
 
+    # ------------------------------------------------------------------
+    # dInfoFisc (B006) y el bloque de exportación
+    # ------------------------------------------------------------------
+    @api.model
+    def _fe_py_texto_una_linea(self, valor):
+        """Texto apto para un campo del XML.
+
+        El Manual Técnico §7.2.4 prohíbe expresamente line-feed, carriage
+        return y tabulaciones dentro del contenido de los campos, así que
+        todo salto se convierte en un espacio y los espacios repetidos se
+        colapsan.
+        """
+        return ' '.join(str(valor or '').split())
+
+    def _fe_py_datos_exportacion(self):
+        """[(etiqueta, valor)] con los datos del exportador, en el orden
+        de la Nota Técnica N° 007.
+
+        Devuelve SIEMPRE las nueve filas, con el valor vacío en las que no
+        estén cargadas: el KuDE las imprime todas (igual que el ejemplo de
+        la Guía de Pruebas de la DNIT) y dInfoFisc saltea las vacías.
+        """
+        self.ensure_one()
+        filas = []
+        for campo, etiqueta, _exigir in FE_PY_EXPORTACION:
+            if campo is None:
+                valor = FE_PY_EXPORTACION_TIPO_OPERACION
+            else:
+                dato = self[campo]
+                # Many2one (País, Fletera, Agente) -> su nombre; el resto,
+                # su texto, siempre en una sola línea.
+                valor = dato.display_name if hasattr(dato, '_name') else dato
+            filas.append((etiqueta, self._fe_py_texto_una_linea(valor)))
+        return filas
+
+    def _fe_py_info_fisco(self):
+        """Contenido de dInfoFisc (B006), o False si no hay nada que informar.
+
+        En una exportación arma el bloque del Decreto y le concatena el
+        texto libre del usuario; en cualquier otro documento informa solo
+        ese texto libre. B006 es opcional (0-1), así que sin contenido el
+        elemento no se emite.
+        """
+        self.ensure_one()
+        partes = []
+        if self.fe_py_tipo_operacion_id.es_b2f:
+            partes = ['%s: %s' % (etiqueta, valor)
+                      for etiqueta, valor in self._fe_py_datos_exportacion()
+                      if valor]
+        libre = self._fe_py_texto_una_linea(self.fe_py_info_fisco)
+        if libre:
+            partes.append(libre)
+        if not partes:
+            return False
+        return ' | '.join(partes)[:FE_PY_INFO_FISCO_MAX]
+
     def _fe_py_validar_datos_electronicos(self):
         """Devuelve la lista de datos y configuraciones que faltan para
         poder generar el Documento Electrónico de este comprobante.
@@ -283,13 +441,24 @@ class AccountMove(models.Model):
         # -- Emisor ----------------------------------------------------
         if not company.vat:
             faltantes.append('RUC de la Compañía (Ajustes > Empresas)')
-        for campo, etiqueta in (('street', 'Dirección'), ('state_id', 'Departamento'),
-                                ('city_id', 'Ciudad')):
+        for campo, etiqueta in (('street', 'Dirección'), ('state_id', 'Departamento')):
             if not company[campo]:
                 faltantes.append('%s de la Compañía (Ajustes > Empresas)' % etiqueta)
 
         # -- Mapeo de Datos --------------------------------------------
         Mapeo = self.env['fe_py.mapeo']
+
+        # Ciudad: el código (cCiuEmi, D115) es obligatorio y no es nativo
+        # de Odoo, así que se exige el dato final —resuelto por el
+        # Mapeo— y no el campo de un módulo que FE_Py no declara.
+        if not Mapeo._nombre_ciudad(company):
+            faltantes.append('Ciudad de la Compañía (Ajustes > Empresas)')
+        elif not Mapeo._codigo_ciudad(company):
+            faltantes.append(
+                'Código SIFEN de la Ciudad "%s" de la Compañía — se toma del '
+                'campo indicado en Doc. Electrónicos Py > Mapeo de Datos'
+                % Mapeo._nombre_ciudad(company)
+            )
         for etiqueta in Mapeo._faltantes():
             faltantes.append(
                 'Mapeo de Datos: falta indicar de qué campo sale "%s" '
@@ -347,8 +516,14 @@ class AccountMove(models.Model):
         if not (self.fe_py_tipo_operacion_id and self.fe_py_tipo_operacion_id.es_b2f):
             if not partner.state_id:
                 faltantes.append('Departamento del Cliente "%s"' % partner.display_name)
-            if not partner.city_id:
+            if not Mapeo._nombre_ciudad(partner):
                 faltantes.append('Ciudad del Cliente "%s"' % partner.display_name)
+            elif not Mapeo._codigo_ciudad(partner):
+                faltantes.append(
+                    'Código SIFEN de la Ciudad "%s" del Cliente "%s" — se toma '
+                    'del campo indicado en Doc. Electrónicos Py > Mapeo de Datos'
+                    % (Mapeo._nombre_ciudad(partner), partner.display_name)
+                )
 
         # -- Datos de la operación -------------------------------------
         if not self.fe_py_tipo_operacion_id:
@@ -457,6 +632,61 @@ class AccountMove(models.Model):
                     faltantes.append(
                         'FEPy %s — Compras Públicas es obligatorio en B2G; si no '
                         'hubo licitación, tildar "Venta Directa"' % etiqueta
+                    )
+
+        # -- Exportación (B2F) -----------------------------------------
+        #
+        # SIFEN no valida el contenido de dInfoFisc: B006 es texto libre y
+        # no tiene ni una regla en el capítulo 12 del Manual. Nunca va a
+        # rechazar la factura porque falte uno de estos datos. La
+        # exigencia es legal (Decreto N° 10797/2013), se controla en
+        # fiscalización, y por eso cada dato tiene su propio interruptor
+        # en Configuraciones Generales FEPy.
+        if self.fe_py_tipo_operacion_id and self.fe_py_tipo_operacion_id.es_b2f:
+            # Una exportación no está gravada con IVA. Si alguna línea
+            # trae impuesto, lo que falta es la Posición Fiscal del
+            # Cliente del exterior, que debería dejar todo en exento.
+            #
+            # Se controla que NO haya impuesto, no qué código de exención
+            # se usa: la tabla iAfecIVA (E731) admite "2 = Exonerado
+            # (Art. 83 - Ley 125/91)" y "3 = Exento", y el Manual v150 no
+            # dice cuál corresponde a exportación porque eliminó todo su
+            # contenido sobre el tema. Esa elección queda en la Posición
+            # Fiscal, donde el contador la puede ajustar.
+            gravadas = self.invoice_line_ids.filtered(
+                lambda l: l.display_type not in ('line_section', 'line_note')
+                and any(
+                    t.fe_py_afectacion_iva_id.proporcion_gravada or t.amount
+                    for t in l.tax_ids
+                )
+            )
+            if gravadas:
+                nombres = ', '.join('"%s"' % (l.name or '(sin descripción)')
+                                    for l in gravadas[:5])
+                if len(gravadas) > 5:
+                    nombres += ' y %s más' % (len(gravadas) - 5)
+                faltantes.append(
+                    'El Cliente es del exterior (B2F) y hay líneas con IVA '
+                    '(%s): una exportación no está gravada. Asignarle al '
+                    'Cliente una Posición Fiscal que deje los impuestos en '
+                    'exento, o quitar el impuesto de esas líneas.' % nombres
+                )
+
+            for campo, etiqueta, exigir in FE_PY_EXPORTACION:
+                if campo is None:
+                    continue
+                if exigir is not None and not config[exigir]:
+                    continue
+                if not self[campo]:
+                    faltantes.append(
+                        '%s — dato del exportador exigido por el Decreto '
+                        'N° 10797/2013 (pestaña Facturación Electrónica > '
+                        'Exportación)%s' % (
+                            etiqueta,
+                            '' if exigir is None else
+                            '. Se puede dejar de exigir en Configuraciones '
+                            'Generales FEPy > Exportación',
+                        )
                     )
 
         return faltantes

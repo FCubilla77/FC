@@ -10,6 +10,8 @@ Comprueba, en este orden:
      la herencia de modelos abstractos.
   6. Que todo campo/método que use el reporte KuDE exista.
   7. Que el orden de carga de modelos respete las dependencias.
+  8. Que ningún método use una variable que no existe.
+  9. Que todo campo usado sobre un modelo propio esté declarado.
 """
 import ast
 import glob
@@ -518,6 +520,123 @@ def check_menus():
                 errores.append(f"[menu] {f}: parent '{padre}' se carga después")
 
 
+def _nombres_ligados(nodo):
+    """Todos los nombres que quedan ligados en cualquier punto de `nodo`.
+
+    Es una sobre-aproximación a propósito (no distingue el alcance de una
+    comprensión del de su función): así el control nunca marca algo que
+    en realidad existe, al precio de dejar pasar algún caso raro.
+    """
+    ligados = set()
+    for n in ast.walk(nodo):
+        if isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Store, ast.Del)):
+            ligados.add(n.id)
+        elif isinstance(n, ast.arg):
+            ligados.add(n.arg)
+        elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            ligados.add(n.name)
+        elif isinstance(n, (ast.Import, ast.ImportFrom)):
+            for alias in n.names:
+                ligados.add((alias.asname or alias.name).split('.')[0])
+        elif isinstance(n, (ast.Global, ast.Nonlocal)):
+            ligados.update(n.names)
+        elif isinstance(n, ast.ExceptHandler) and n.name:
+            ligados.add(n.name)
+    return ligados
+
+
+def check_nombres_no_definidos():
+    """Ningún método puede usar una variable que no existe.
+
+    Esto es lo que se le escapa a py_compile: `return tipo_fiscal.codigo`
+    compila perfecto y revienta recién cuando un usuario emite una
+    factura. Un renombre a medio terminar deja exactamente esa huella.
+    """
+    import builtins
+    integrados = set(dir(builtins)) | {'__file__', '__name__', '__doc__'}
+    for path in sorted(glob.glob('models/*.py') + glob.glob('wizard/*.py')
+                       + ['hooks.py']):
+        if not os.path.exists(path):
+            continue
+        arbol = ast.parse(open(path, encoding='utf-8').read(), filename=path)
+        globales = _nombres_ligados(ast.Module(body=arbol.body, type_ignores=[]))
+        for clase in [n for n in ast.walk(arbol) if isinstance(n, ast.ClassDef)]:
+            del_cuerpo = _nombres_ligados(clase)
+            for metodo in [n for n in clase.body
+                           if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]:
+                conocidos = integrados | globales | del_cuerpo | _nombres_ligados(metodo)
+                vistos = set()
+                for n in ast.walk(metodo):
+                    if (isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)
+                            and n.id not in conocidos
+                            and (n.lineno, n.id) not in vistos):
+                        vistos.add((n.lineno, n.id))
+                        errores.append(
+                            f"[nombre] {path}:{n.lineno}: '{n.id}' no está "
+                            f"definido en {clase.name}.{metodo.name}()")
+
+
+# Campos que Odoo pone solo en cualquier modelo propio, más los que
+# aportan los mixins de mail que usa FE_Py.
+CAMPOS_HEREDADOS_ODOO = BASE_ODOO | {
+    'message_ids', 'message_follower_ids', 'message_partner_ids',
+    'activity_ids', 'activity_state', 'activity_user_id', 'activity_date_deadline',
+    'message_main_attachment_id', 'website_message_ids', 'message_has_error',
+    'message_needaction', 'message_is_follower', 'message_attachment_count',
+    'has_message', 'rating_ids', '_fields', '_name', '_table', '_description',
+}
+
+
+def check_campos_propios():
+    """En un modelo que FE_Py define entero (fe_py.*), todo campo que el
+    código use sobre `self` tiene que estar declarado en el módulo.
+
+    Nadie más agrega campos a esos modelos, así que una referencia a un
+    campo inexistente —el resto de un renombre, por ejemplo— solo puede
+    ser un error. Se controlan los nombres con pinta de campo relacional
+    (terminados en _id / _ids), que es donde caen los renombres, y además
+    todo lo que se nombre en @api.depends y @api.constrains.
+    """
+    propios = campos_por_modelo()
+    declarados = set()
+    for campos in propios.values():
+        declarados |= campos
+    for path in sorted(glob.glob('models/*.py')):
+        src = open(path, encoding='utf-8').read()
+        arbol = ast.parse(src, filename=path)
+        for clase in [n for n in ast.walk(arbol) if isinstance(n, ast.ClassDef)]:
+            cuerpo = ast.get_source_segment(src, clase) or ''
+            # Vale tanto la clase que define el modelo (_name) como la que
+            # lo extiende desde otro archivo (_inherit): en ambos casos el
+            # modelo es de FE_Py y nadie más le agrega campos.
+            mm = (re.search(r"_name\s*=\s*'(fe_py\.[^']+)'", cuerpo)
+                  or re.search(r"_inherit\s*=\s*'(fe_py\.[^']+)'", cuerpo))
+            if not mm:
+                continue
+            modelo = mm.group(1)
+            metodos = {n.name for n in ast.walk(clase)
+                       if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+            validos = (propios.get(modelo, set()) | declarados | metodos
+                       | CAMPOS_HEREDADOS_ODOO)
+            # self.<campo_id> / self.<campo_ids>
+            for n in ast.walk(clase):
+                if (isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name)
+                        and n.value.id == 'self'
+                        and re.fullmatch(r'\w+_ids?', n.attr)
+                        and n.attr not in validos):
+                    errores.append(
+                        f"[campo] {path}:{n.lineno}: {modelo} no tiene el campo "
+                        f"'{n.attr}' que usa self.{n.attr}")
+            # @api.depends('x', 'y.z') y @api.constrains('x')
+            for dec in re.finditer(r"@api\.(depends|constrains)\(([^)]*)\)", cuerpo, re.S):
+                for campo in re.findall(r"'([\w.]+)'", dec.group(2)):
+                    raiz = campo.split('.')[0]
+                    if raiz not in validos:
+                        errores.append(
+                            f"[campo] {path}: {modelo} no tiene el campo '{raiz}' "
+                            f"que nombra un @api.{dec.group(1)}")
+
+
 def check_archivos_manifest():
     """Todo archivo del manifest debe existir, y todo XML debe estar listado."""
     manifest = open('__manifest__.py', encoding='utf-8').read()
@@ -534,10 +653,11 @@ if __name__ == '__main__':
     for f in (check_carga, check_imports, check_xml, check_odoo19,
               check_vistas, check_vistas_externas, check_reportes, check_orden,
               check_botones, check_datos, check_permisos,
-              check_referencias_internas, check_menus, check_archivos_manifest):
+              check_referencias_internas, check_menus, check_archivos_manifest,
+              check_nombres_no_definidos, check_campos_propios):
         f()
     if errores:
         print("PROBLEMAS ENCONTRADOS:\n")
         print('\n'.join('  ' + e for e in errores))
         sys.exit(1)
-    print("OK: las 14 verificaciones pasaron sin errores")
+    print("OK: las 16 verificaciones pasaron sin errores")

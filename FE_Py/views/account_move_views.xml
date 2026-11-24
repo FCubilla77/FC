@@ -53,6 +53,39 @@
                             </group>
                         </group>
 
+                        <group string="Exportación" invisible="not fe_py_es_b2f">
+                            <div colspan="2" class="text-muted" style="margin-bottom:8px;">
+                                SIFEN todavía no habilitó la Factura Electrónica de Exportación
+                                (el Manual Técnico v150 marca ese tipo como "Futuro"). Hasta que
+                                se defina, la exportación se emite como Factura Electrónica común
+                                y estos datos viajan en el campo "Información de interés del Fisco"
+                                (Nota Técnica N° 007, Decreto N° 10797/2013 art. 20 num. 15).
+                                Cuáles son obligatorios se decide en Configuraciones Generales FEPy.
+                            </div>
+                            <group>
+                                <label for="invoice_incoterm_id" string="Condición de Negociación"/>
+                                <div>
+                                    <field name="invoice_incoterm_id" nolabel="1"/>
+                                </div>
+                                <field name="fe_py_pais_destino_id"/>
+                                <field name="fe_py_empresa_fletera_id"/>
+                                <field name="fe_py_agente_transporte_id"/>
+                            </group>
+                            <group>
+                                <field name="fe_py_conocimiento_embarque"/>
+                                <field name="fe_py_manifiesto_carga"/>
+                            </group>
+                            <field name="fe_py_instrucciones_pago" colspan="2"
+                                   placeholder="Beneficiario, Banco, N° de cuenta, Código SWIFT, Carta de Crédito..."/>
+                            <field name="fe_py_barcaza_remolcador" colspan="2"
+                                   placeholder="Solo en flete internacional: barcaza o remolcador, descripción y cantidad del bien transportado"/>
+                        </group>
+
+                        <group string="Información de interés del Fisco">
+                            <field name="fe_py_info_fisco" nolabel="1" colspan="2"
+                                   placeholder="Texto libre que se informa como dInfoFisc y se imprime en el KuDE. En una exportación se agrega al final del bloque de arriba."/>
+                        </group>
+
                         <field name="fe_py_cuota_ids" invisible="fe_py_condicion_credito != '2'">
                             <list editable="bottom">
                                 <field name="fecha_vencimiento"/>
@@ -90,6 +123,7 @@
                         <field name="fe_py_kude_automatico" invisible="1"/>
                         <field name="fe_py_email_automatico" invisible="1"/>
                         <field name="fe_py_es_b2g" invisible="1"/>
+                        <field name="fe_py_es_b2f" invisible="1"/>
 
                         <group string="Simulador SIFEN" colspan="2" invisible="fe_py_ambiente != 'simulado'">
                             <group>

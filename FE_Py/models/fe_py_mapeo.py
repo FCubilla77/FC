@@ -3,10 +3,12 @@
 
 FE_Py no depende de ninguna localización. Los datos que SÍ son suyos
 —los códigos de SIFEN— los define en sus propios catálogos. Pero hay
-cinco datos fiscales que no le pertenecen y que no tiene por qué
+unos pocos datos fiscales que no le pertenecen y que no tiene por qué
 duplicar, porque cualquier localización paraguaya ya los administra: el
 timbrado del Diario, su rango de numeración, la vigencia del timbrado,
-el número del comprobante y la marca de receptor del exterior.
+el número del comprobante, la marca de receptor del exterior y la
+codificación geográfica de la DNIT (código de Ciudad y Distrito), que
+Odoo tampoco trae de fábrica.
 
 Este modelo es donde el usuario le dice a FE_Py en qué campo están, sea
 cual sea el módulo que los provea. Si mañana el cliente cambia de
@@ -30,6 +32,7 @@ TIPOS_COMPATIBLES = {
     'integer': {'integer', 'char', 'float'},
     'date': {'date', 'datetime'},
     'boolean': {'boolean'},
+    'many2one': {'many2one'},
 }
 
 # Catálogo fijo de necesidades. No es configurable: son exactamente los
@@ -85,6 +88,30 @@ NECESIDADES = {
                  'Documentos Anulados— y lo escribe acá, para que los informes '
                  'de la localización sigan leyendo el mismo valor.',
     },
+    'city_codigo': {
+        'etiqueta': 'Código SIFEN de la Ciudad',
+        'modelo': 'res.city',
+        'tipo': 'integer',
+        'escribe': False,
+        'obligatoria': True,
+        'ayuda': 'Código de la Ciudad según la Tabla 2.2 de la DNIT. Se '
+                 'informa como cCiuEmi y cCiuRec.\n\n'
+                 'Odoo no trae este dato: res.city nativo solo tiene '
+                 'nombre, código postal, Departamento y País. Lo agrega la '
+                 'localización que esté instalada.',
+    },
+    'city_distrito': {
+        'etiqueta': 'Distrito de la Ciudad',
+        'modelo': 'res.city',
+        'tipo': 'many2one',
+        'escribe': False,
+        'obligatoria': False,
+        'ayuda': 'Distrito al que pertenece la Ciudad, según la Tabla 2.1 '
+                 'de la DNIT. Se informa como cDisEmi y cDisRec, que son '
+                 'opcionales: si no se mapea, no se informan.\n\n'
+                 'FE_Py toma el código del campo "code" o "codigo" del '
+                 'registro apuntado, y el nombre de su descripción.',
+    },
     'partner_es_exterior': {
         'etiqueta': 'Posición Fiscal del Exterior',
         'modelo': 'account.fiscal.position',
@@ -113,6 +140,9 @@ SUGERIDOS = {
     'move_nro_documento': ('local_py_nro_documento', 'l10n_py_nro_documento',
                            'nro_documento'),
     'partner_es_exterior': ('local_py_es_exterior', 'es_exterior'),
+    'city_codigo': ('local_py_code', 'l10n_py_code', 'code', 'codigo'),
+    'city_distrito': ('local_py_district_id', 'l10n_py_district_id',
+                      'district_id', 'distrito_id'),
 }
 
 
@@ -260,6 +290,69 @@ class FePyMapeo(models.Model):
             return False
         registro[campo] = valor
         return True
+
+    # ------------------------------------------------------------------
+    # Ciudad y Distrito de un Contacto o de la Compañía
+    #
+    # SIFEN pide el nombre y el código de la Ciudad (cCiuEmi/cCiuRec,
+    # Tabla 2.2) y los del Distrito (cDisEmi/cDisRec, Tabla 2.1). De los
+    # cuatro datos, Odoo solo trae uno: el nombre, en el campo de texto
+    # `city`, que sí es nativo de base.
+    #
+    # El modelo res.city y el campo city_id los agrega
+    # base_address_extended, y los códigos de la DNIT los agrega la
+    # localización que el cliente tenga instalada. FE_Py no depende de
+    # ninguno de los dos: si están, los usa a través del Mapeo; si no,
+    # informa solo lo que puede y avisa al Confirmar.
+    # ------------------------------------------------------------------
+    @api.model
+    def _ciudad_de(self, registro):
+        """Registro de Ciudad de un Contacto o Compañía, o False.
+
+        Devuelve False si el módulo que aporta city_id no está instalado:
+        FE_Py no lo declara como dependencia.
+        """
+        if not registro or 'city_id' not in registro._fields:
+            return False
+        return registro.city_id or False
+
+    @api.model
+    def _nombre_ciudad(self, registro):
+        """Nombre de la Ciudad. Prefiere el de la ficha de Ciudad y cae en
+        el campo de texto nativo, que existe siempre."""
+        if not registro:
+            return False
+        ciudad = self._ciudad_de(registro)
+        if ciudad and ciudad.name:
+            return ciudad.name
+        return registro.city or False
+
+    @api.model
+    def _codigo_ciudad(self, registro):
+        """Código SIFEN de la Ciudad, leído del campo mapeado."""
+        ciudad = self._ciudad_de(registro)
+        if not ciudad:
+            return False
+        return self._leer(ciudad, 'city_codigo') or False
+
+    @api.model
+    def _distrito_de(self, registro):
+        """(código, nombre) del Distrito, o (False, False).
+
+        El modelo del Distrito pertenece a la localización, así que su
+        código se busca por los nombres de campo habituales en vez de
+        asumir uno. El nombre sale de display_name, que existe siempre.
+        """
+        ciudad = self._ciudad_de(registro)
+        if not ciudad:
+            return False, False
+        distrito = self._leer(ciudad, 'city_distrito')
+        if not distrito:
+            return False, False
+        for nombre_campo in ('code', 'codigo', 'local_py_code'):
+            if nombre_campo in distrito._fields and distrito[nombre_campo]:
+                return distrito[nombre_campo], distrito.display_name
+        return False, False
 
     @api.model
     def _faltantes(self):

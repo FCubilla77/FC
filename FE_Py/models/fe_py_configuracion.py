@@ -126,6 +126,35 @@ class FePyConfiguracion(models.Model):
         string='Reintentar Automáticamente Rechazados / Error de Comunicación')
 
     # ------------------------------------------------------------------
+    # Exportación — qué datos del exportador se exigen al Confirmar
+    #
+    # SIFEN no valida el contenido de dInfoFisc (B006 es texto libre, sin
+    # una sola regla en el capítulo 12 del Manual): nunca va a rechazar
+    # una factura porque falte uno de estos datos. La exigencia es legal
+    # (Decreto N° 10797/2013 art. 20 num. 15) y se controla en
+    # fiscalización, así que cada empresa decide cuáles le pide al
+    # usuario según su operativa.
+    #
+    # Tipo de Operación y Condición de Negociación no tienen interruptor:
+    # el primero es fijo ("Exportación") y el segundo no puede faltar en
+    # una exportación.
+    # ------------------------------------------------------------------
+    exigir_pais_destino = fields.Boolean(
+        string='Exigir País de Destino', default=True)
+    exigir_empresa_fletera = fields.Boolean(
+        string='Exigir Empresa Fletera o Exportador Nacional', default=True)
+    exigir_agente_transporte = fields.Boolean(
+        string='Exigir Agente de Transporte', default=True)
+    exigir_instrucciones_pago = fields.Boolean(
+        string='Exigir Instrucción del Pago', default=False)
+    exigir_conocimiento_embarque = fields.Boolean(
+        string='Exigir N° de Conocimiento de Embarque', default=False)
+    exigir_manifiesto_carga = fields.Boolean(
+        string='Exigir N° de Manifiesto Internacional de Carga', default=False)
+    exigir_barcaza_remolcador = fields.Boolean(
+        string='Exigir N° de Barcaza o Remolcador', default=False)
+
+    # ------------------------------------------------------------------
     # URLs de los servicios de SIFEN
     # ------------------------------------------------------------------
     ws_recibe_test = fields.Char(

@@ -88,6 +88,40 @@
                                 </div>
                             </page>
 
+                            <page string="Exportación" name="exportacion">
+                                <div class="text-muted" style="margin-bottom:8px;">
+                                    SIFEN todavía no habilitó la Factura Electrónica de Exportación:
+                                    el Manual Técnico v150 marca ese tipo de documento como "Futuro".
+                                    Hasta que se defina, la exportación se emite como Factura
+                                    Electrónica común y los datos del exportador viajan en el campo
+                                    "Información de interés del Fisco" (Nota Técnica N° 007).
+                                    <br/>
+                                    SIFEN <strong>no valida el contenido</strong> de ese campo: nunca
+                                    va a rechazar una factura porque falte uno de estos datos. La
+                                    exigencia es legal (Decreto N° 10797/2013 art. 20 num. 15) y se
+                                    controla en fiscalización, así que acá se elige cuáles pedirle al
+                                    usuario al Confirmar una factura de exportación.
+                                </div>
+                                <group>
+                                    <group>
+                                        <field name="exigir_pais_destino"/>
+                                        <field name="exigir_empresa_fletera"/>
+                                        <field name="exigir_agente_transporte"/>
+                                        <field name="exigir_instrucciones_pago"/>
+                                    </group>
+                                    <group>
+                                        <field name="exigir_conocimiento_embarque"/>
+                                        <field name="exigir_manifiesto_carga"/>
+                                        <field name="exigir_barcaza_remolcador"/>
+                                    </group>
+                                </group>
+                                <div class="text-muted">
+                                    El Tipo de Operación y la Condición de Negociación (Incoterm) no
+                                    tienen interruptor: el primero es fijo ("Exportación") y el
+                                    segundo siempre se exige.
+                                </div>
+                            </page>
+
                             <page string="Valores por Defecto" name="defaults">
                                 <group>
                                     <group>
@@ -237,6 +271,16 @@
                                     elige en cada Diario para definir qué
                                     emite. "No aplica" marca los Diarios que
                                     no emiten electrónicamente.
+                                    <br/>
+                                    Los códigos <b>2 (Exportación)</b>,
+                                    <b>3 (Importación)</b> y
+                                    <b>8 (Retención)</b> vienen
+                                    <b>archivados</b>: el Manual Técnico v150
+                                    los marca como "Futuro" y SIFEN los
+                                    rechaza. Reactivalos acá cuando la DNIT los
+                                    habilite. Mientras tanto, la exportación se
+                                    emite con el código 1 y Tipo de Operación
+                                    B2F.
                                 </div>
                                 <field name="tipo_documento_ids" nolabel="1">
                                     <list editable="bottom">

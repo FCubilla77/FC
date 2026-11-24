@@ -14,6 +14,15 @@ ALCANCE DE ESTA FASE:
     - Condicion de venta Contado/Credito, IVA 10%/5%/Exento por linea,
       descuento por linea (%).
 
+    - Factura Electronica de EXPORTACION. Atencion: NO se emite con
+      iTiDE=2. El Manual Tecnico v150 marca ese codigo como "(Futuro)" y
+      elimino de su cuerpo los grupos E2 (E100-E199) y E3 (E200-E299),
+      que solo sobreviven en el indice. Segun la Nota Tecnica N 007
+      (01/02/2022), mientras tanto la exportacion se emite como Factura
+      Electronica comun (iTiDE=1) y los datos del exportador exigidos
+      por el Decreto N 10797/2013 art. 20 num. 15 viajan en el campo
+      dInfoFisc (B006).
+
   NO cubre todavia (fuera de alcance de esta fase):
     - Receptor SIN RUC (Cedula/Pasaporte/Innominado).
     - Autofactura Electronica y Nota de Remision Electronica.
@@ -92,7 +101,7 @@ class FePyDocumentoElectronico(models.Model):
                 'Electrónico.'
                 % (tipo_documento.name or '(vacío)', move.journal_id.name)
             )
-        return tipo_fiscal.fe_py_itide, tipo_fiscal.fe_py_itide_descripcion or tipo_fiscal.name
+        return tipo_documento.codigo, tipo_documento.name
 
     def _fe_py_config(self):
         """Configuración FEPy de la Compañía del comprobante."""
@@ -245,6 +254,7 @@ class FePyDocumentoElectronico(models.Model):
         _sub(g, 'iTipEmi', tipo_emi_codigo)
         _sub(g, 'dDesTipEmi', tipo_emision.name if tipo_emision else 'Normal')
         _sub(g, 'dCodSeg', cod_seg)
+        _sub(g, 'dInfoFisc', self.move_id._fe_py_info_fisco())
 
     def _fe_py_xml_gTimb(self, de, journal, i_tide, d_des_tide):
         move = self.move_id
@@ -325,12 +335,16 @@ class FePyDocumentoElectronico(models.Model):
         _sub(g, 'cDepEmi', company.state_id.code if company.state_id else False)
         _sub(g, 'dDesDepEmi', company.state_id.name if company.state_id else False)
         # Distrito del emisor — estaba faltando (detectado comparando contra
-        # XML reales de producción, que sí lo traen).
-        distrito_emi = company.city_id.district_id if company.city_id else False
-        _sub(g, 'cDisEmi', distrito_emi.code if distrito_emi else False)
-        _sub(g, 'dDesDisEmi', distrito_emi.name if distrito_emi else False)
-        _sub(g, 'cCiuEmi', company.city_id.code if company.city_id else False)
-        _sub(g, 'dDesCiuEmi', company.city_id.name if company.city_id else False)
+        # XML reales de producción, que sí lo traen). Ciudad y Distrito
+        # salen del Mapeo de Datos: ni el modelo res.city ni los códigos
+        # de la DNIT son nativos de Odoo, y FE_Py no depende del módulo
+        # que los aporte.
+        Mapeo = self.env['fe_py.mapeo']
+        cod_dis_emi, des_dis_emi = Mapeo._distrito_de(company)
+        _sub(g, 'cDisEmi', cod_dis_emi)
+        _sub(g, 'dDesDisEmi', des_dis_emi)
+        _sub(g, 'cCiuEmi', Mapeo._codigo_ciudad(company))
+        _sub(g, 'dDesCiuEmi', Mapeo._nombre_ciudad(company))
         _sub(g, 'dTelEmi', company.phone)
         _sub(g, 'dEmailE', company.email)
         # El grupo admite varias actividades económicas: se informan todas
@@ -403,11 +417,12 @@ class FePyDocumentoElectronico(models.Model):
         if not es_b2f:
             _sub(g, 'cDepRec', partner.state_id.code if partner.state_id else False)
             _sub(g, 'dDesDepRec', partner.state_id.name if partner.state_id else False)
-            distrito = partner.city_id.district_id if partner.city_id else False
-            _sub(g, 'cDisRec', distrito.code if distrito else False)
-            _sub(g, 'dDesDisRec', distrito.name if distrito else False)
-            _sub(g, 'cCiuRec', partner.city_id.code if partner.city_id else False)
-            _sub(g, 'dDesCiuRec', partner.city_id.name if partner.city_id else False)
+            Mapeo = self.env['fe_py.mapeo']
+            cod_dis_rec, des_dis_rec = Mapeo._distrito_de(partner)
+            _sub(g, 'cDisRec', cod_dis_rec)
+            _sub(g, 'dDesDisRec', des_dis_rec)
+            _sub(g, 'cCiuRec', Mapeo._codigo_ciudad(partner))
+            _sub(g, 'dDesCiuRec', Mapeo._nombre_ciudad(partner))
 
         _sub(g, 'dTelRec', partner.phone)
         _sub(g, 'dCelRec', partner.phone)

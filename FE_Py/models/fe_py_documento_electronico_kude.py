@@ -84,10 +84,10 @@ class FePyDocumentoElectronico(models.Model):
 
     def _fe_py_get_nombre_base_archivo(self):
         """Nombre base (sin extensión) usado tanto para el KuDE como para
-        el XML adjunto por email: '<Tipo Fiscal> <Nro Documento>' — ej.
-        'Factura Electronica 001-001-0000123'."""
+        el XML adjunto por email: '<Tipo de Documento> <Nro Documento>' —
+        ej. 'Factura electronica 001-001-0000123'."""
         self.ensure_one()
-        tipo = self.tipo_fiscal_id.name or 'Documento Electronico'
+        tipo = self.move_id.journal_id.fe_py_tipo_documento_id.name or 'Documento Electronico'
         nro = self.move_id.fe_py_nro_documento or self.move_id.name or str(self.move_id.id)
         return '%s %s' % (tipo, nro)
 
@@ -126,15 +126,39 @@ class FePyDocumentoElectronico(models.Model):
         config = self.env['fe_py.configuracion']._get_config(self.move_id.company_id)
         return config.fe_py_get_url('consulta')
 
-    def _fe_py_get_tipo_fiscal_display(self):
+    def _fe_py_get_tipo_documento_display(self):
         """Nombre del documento para el encabezado del KuDE.
 
-        Sale de la descripción cargada en el Tipo de Documento Fiscal
-        ("FEPy Descripción del Documento Electrónico"), que es la misma
-        que viaja en el XML — antes era un diccionario fijo en el código."""
+        Sale del Tipo de Documento Electrónico del Diario, que es la
+        misma descripción que viaja en el XML como dDesTiDE — así el
+        papel y el archivo no pueden decir cosas distintas.
+
+        En una exportación agrega la aclaración "(exportación)", tal como
+        el KuDE de ejemplo de la Guía de Pruebas de la DNIT: el documento
+        sigue siendo una Factura Electrónica (iTiDE=1), porque SIFEN
+        todavía no habilitó la de exportación.
+        """
         self.ensure_one()
-        tipo = self.tipo_fiscal_id
-        return tipo.fe_py_itide_descripcion or tipo.name or ''
+        nombre = self.move_id.journal_id.fe_py_tipo_documento_id.name or ''
+        if self.move_id.fe_py_tipo_operacion_id.es_b2f:
+            nombre = '%s (exportación)' % nombre
+        return nombre
+
+    def _fe_py_get_datos_exportacion(self):
+        """Filas del cuadro de exportación del KuDE, o [] si no aplica.
+
+        Son los mismos datos y en el mismo orden que viajan en dInfoFisc:
+        una sola fuente, en account.move, para el papel y el archivo.
+        """
+        self.ensure_one()
+        move = self.move_id
+        if not move.fe_py_tipo_operacion_id.es_b2f:
+            return []
+        filas = list(move._fe_py_datos_exportacion())
+        libre = move._fe_py_texto_una_linea(move.fe_py_info_fisco)
+        if libre:
+            filas.append(('Otras informaciones', libre))
+        return filas
 
     def _fe_py_get_actividades_economicas(self):
         """Actividades económicas de la Compañía, para el encabezado."""

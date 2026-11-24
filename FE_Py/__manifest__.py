@@ -20,9 +20,16 @@
 
         Este módulo es autosuficiente: no depende de ninguna localización.
         Los códigos de SIFEN los define en sus propios catálogos, y los
-        datos fiscales que administra otro módulo (timbrado, numeración y
-        vigencia del timbrado) los toma del campo que se le indique en el
-        Mapeo de Datos, sea cual sea el módulo que los provea.
+        datos fiscales que administra otro módulo (timbrado, numeración,
+        vigencia del timbrado y la codificación de Ciudad y Distrito de
+        la DNIT) los toma del campo que se le indique en el Mapeo de
+        Datos, sea cual sea el módulo que los provea.
+
+        La Factura de Exportación se emite como Factura Electrónica con
+        Tipo de Operación B2F: SIFEN todavía no habilitó el tipo de
+        documento propio (el Manual Técnico v150 lo marca "Futuro"), así
+        que los datos del exportador viajan en dInfoFisc, conforme a la
+        Nota Técnica N° 007 y al Decreto N° 10797/2013.
 
         Numera los Diarios que emiten Documentos Electrónicos, con su
         propia tabla de Documentos Anulados. Los Diarios de timbrado
@@ -34,8 +41,16 @@
     "author": "FC_Py",
     "website": "http://www.www.com.py",
     "category": "Localización",
-    "version": "2026.19.017",
+    "version": "2026.19.018",
     "license": "OPL-1",
+    # Una sola dependencia, y es nativa de Odoo.
+    #
+    # Dos datos que SIFEN exige NO son nativos: la Ciudad como registro
+    # (city_id / res.city, que aporta base_address_extended) y los
+    # códigos de la DNIT para Ciudad y Distrito (que aporta la
+    # localización). FE_Py no declara ninguno de los dos: lee la Ciudad
+    # solo si el campo existe, toma los códigos del Mapeo de Datos, y si
+    # falta algo lo avisa al Confirmar, igual que con el timbrado.
     "depends": ["account"],
     "external_dependencies": {
         "python": ["lxml", "cryptography", "signxml", "qrcode"],

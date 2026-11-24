@@ -88,7 +88,7 @@ class FePyEvento(models.Model):
         'fe_py.documento_electronico.log', 'evento_id', string='Historial',
     )
 
-    @api.constrains('tipo_evento', 'documento_id', 'journal_id', 'tipo_fiscal_id',
+    @api.constrains('tipo_evento', 'documento_id', 'journal_id', 'tipo_documento_id',
                      'nro_documento_desde', 'nro_documento_hasta')
     def _check_campos_segun_tipo_evento(self):
         for evento in self:
@@ -97,12 +97,13 @@ class FePyEvento(models.Model):
                     'Un evento de Cancelación necesita indicar el Documento Electrónico a cancelar.'
                 )
             if evento.tipo_evento == 'inutilizacion' and not (
-                evento.journal_id and evento.tipo_fiscal_id
+                evento.journal_id and evento.tipo_documento_id
                 and evento.nro_documento_desde and evento.nro_documento_hasta
             ):
                 raise exceptions.ValidationError(
-                    'Un evento de Inutilización necesita Diario, Tipo Fiscal, '
-                    'Nro. Documento Desde y Nro. Documento Hasta.'
+                    'Un evento de Inutilización necesita Diario, Tipo de '
+                    'Documento Electrónico, Nro. Documento Desde y Nro. '
+                    'Documento Hasta.'
                 )
 
     def unlink(self):

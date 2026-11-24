@@ -11,6 +11,27 @@
 
             noupdate="1": una vez instalado, el usuario puede ajustar
             códigos y descripciones sin que una actualización los pise.
+
+            CÓDIGOS 2, 3 Y 8 ARCHIVADOS. La Tabla C002 del Manual Técnico
+            v150 los marca "(Futuro)": SIFEN no los tiene habilitados, y
+            el propio control de versiones del v150 dice que "se
+            eliminaron las citas que se hacían hacia los tipos de
+            documentos: Factura electrónica de exportación, Factura
+            electrónica de importación y Comprobante de retención
+            electrónico". El índice todavía lista los grupos E2
+            (E100-E199) y E3 (E200-E299), pero el cuerpo del Manual salta
+            de E1 a E4: no hay un solo campo definido para ellos.
+
+            Vienen archivados para que nadie pueda asignarlos a un Diario
+            y generar un XML que SIFEN va a rechazar. Cuando la DNIT los
+            habilite, se reactivan desde Configuraciones Generales FEPy >
+            Tipos de Documento Electrónico, sin tocar código y sin que
+            una actualización vuelva a apagarlos.
+
+            Mientras tanto, la EXPORTACIÓN se emite como Factura
+            Electrónica (código 1) con Tipo de Operación B2F: los datos
+            del exportador viajan en dInfoFisc, según la Nota Técnica
+            N° 007.
         -->
 
         <record id="fe_py_tipo_documento_na" model="fe_py.tipo_documento">
@@ -30,12 +51,16 @@
             <field name="sequence">20</field>
             <field name="codigo">2</field>
             <field name="name">Factura electrónica de exportación</field>
+            <!-- Archivado: la Tabla C002 del MT v150 lo marca "(Futuro)". La exportacion se emite hoy como Factura electronica (codigo 1) con Tipo de Operacion B2F. -->
+            <field name="active" eval="False"/>
         </record>
 
         <record id="fe_py_tipo_documento_factura_importacion" model="fe_py.tipo_documento">
             <field name="sequence">30</field>
             <field name="codigo">3</field>
             <field name="name">Factura electrónica de importación</field>
+            <!-- Archivado: la Tabla C002 del MT v150 lo marca "(Futuro)". -->
+            <field name="active" eval="False"/>
         </record>
 
         <record id="fe_py_tipo_documento_autofactura" model="fe_py.tipo_documento">
@@ -66,6 +91,8 @@
             <field name="sequence">80</field>
             <field name="codigo">8</field>
             <field name="name">Comprobante de retención electrónico</field>
+            <!-- Archivado: la Tabla C002 del MT v150 lo marca "(Futuro)". -->
+            <field name="active" eval="False"/>
         </record>
 
     </data>
