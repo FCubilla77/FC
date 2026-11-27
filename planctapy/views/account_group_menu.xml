@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <!-- Odoo 19 trae el modelo account.group con sus vistas (lista,
+             formulario y búsqueda) pero no un menú de Configuración para
+             administrarlo. Se agrega aquí, reutilizando las vistas nativas. -->
+        <record id="action_planctapy_account_group" model="ir.actions.act_window">
+            <field name="name">Grupos de Cuenta</field>
+            <field name="res_model">account.group</field>
+            <field name="view_mode">list,form</field>
+            <field name="view_id" ref="account.view_account_group_tree"/>
+            <field name="search_view_id" ref="account.view_account_group_search"/>
+        </record>
+
+        <menuitem id="menu_planctapy_account_group"
+                  name="Grupos de Cuenta"
+                  action="action_planctapy_account_group"
+                  parent="account.account_account_menu"
+                  groups="account.group_account_readonly"
+                  sequence="2"/>
+    </data>
+</odoo>

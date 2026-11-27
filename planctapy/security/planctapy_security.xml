@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <!-- Cada usuario ve solo las filas de sus compañías activas. -->
+        <record id="rule_planctapy_plan_cuentas_company" model="ir.rule">
+            <field name="name">Plan de Cuentas LPy: multi-compañía</field>
+            <field name="model_id" ref="model_planctapy_plan_cuentas"/>
+            <field name="domain_force">[('company_id', 'in', company_ids + [False])]</field>
+        </record>
+    </data>
+</odoo>

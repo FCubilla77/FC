@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+
+        <record id="view_planctapy_plan_cuentas_list" model="ir.ui.view">
+            <field name="name">planctapy.plan_cuentas.list</field>
+            <field name="model">planctapy.plan_cuentas</field>
+            <field name="arch" type="xml">
+                <list string="Plan de Cuentas LPy" create="false" edit="false" delete="false"
+                      decoration-bf="tipo == 'title'">
+                    <header>
+                        <button name="action_manual_refresh" type="object" string="Actualizar" class="btn-secondary"/>
+                    </header>
+                    <field name="code"/>
+                    <field name="name"/>
+                    <field name="tipo"/>
+                    <field name="nivel"/>
+                    <field name="account_type"/>
+                    <field name="raiz_id" optional="show"/>
+                    <field name="group_name" optional="show"/>
+                    <field name="company_id" groups="base.group_multi_company" optional="show"/>
+                    <button name="action_open_account" type="object" string="Abrir cuenta"
+                            icon="fa-external-link" invisible="tipo != 'imputable'"/>
+                </list>
+            </field>
+        </record>
+
+        <record id="view_planctapy_plan_cuentas_search" model="ir.ui.view">
+            <field name="name">planctapy.plan_cuentas.search</field>
+            <field name="model">planctapy.plan_cuentas</field>
+            <field name="arch" type="xml">
+                <search string="Buscar en Plan de Cuentas LPy">
+                    <field name="code"/>
+                    <field name="name"/>
+                    <field name="raiz_id"/>
+                    <filter string="Títulos" name="filter_title" domain="[('tipo', '=', 'title')]"/>
+                    <filter string="Imputables" name="filter_imputable" domain="[('tipo', '=', 'imputable')]"/>
+                    <separator/>
+                    <filter string="Grupo raíz" name="group_raiz" context="{'group_by': 'raiz_id'}"/>
+                    <filter string="Tipo" name="group_tipo" context="{'group_by': 'tipo'}"/>
+                </search>
+            </field>
+        </record>
+
+        <!-- El menú abre una acción de servidor que primero reconstruye el
+             listado con los datos actuales y luego lo muestra. -->
+        <record id="action_planctapy_plan_cuentas" model="ir.actions.server">
+            <field name="name">Plan de Cuentas LPy</field>
+            <field name="model_id" ref="model_planctapy_plan_cuentas"/>
+            <field name="state">code</field>
+            <field name="code">action = model.action_open_report()</field>
+        </record>
+
+        <menuitem id="menu_planctapy_plan_cuentas"
+                  name="Plan de Cuentas LPy"
+                  parent="account.account_account_menu"
+                  action="action_planctapy_plan_cuentas"
+                  groups="account.group_account_readonly"
+                  sequence="3"/>
+
+    </data>
+</odoo>
