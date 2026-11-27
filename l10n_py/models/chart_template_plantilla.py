@@ -7,6 +7,26 @@ from odoo.addons.account.models.chart_template import template
 from . import plantilla_excel as excel
 
 
+def datos_plantilla_cliente(env):
+    """Datos del plan del cliente (dict) o None si corresponde el plan estándar.
+
+    Función de módulo (no método) a propósito: Odoo evalúa `_get_py_template_data`
+    para listar los paquetes fiscales aun cuando l10n_py NO está instalado (por ej. en
+    una base nueva), llamándola con el modelo `account.chart.template` del registro,
+    que en ese momento no tiene los métodos de este módulo ni los campos de
+    `res.company`. Por eso no puede depender de `self._l10n_py_*` ni de campos propios.
+    """
+    if 'l10n_py_modo_plan' not in env['res.company']._fields:
+        return None
+    company = env.company.root_id
+    if company.l10n_py_modo_plan != 'plantilla':
+        return None
+    plantilla = company.l10n_py_plantilla_id
+    if not plantilla or plantilla.state == 'error':
+        return None
+    return json.loads(plantilla.datos) if plantilla.datos else None
+
+
 class AccountChartTemplate(models.AbstractModel):
     _inherit = 'account.chart.template'
 
@@ -14,13 +34,7 @@ class AccountChartTemplate(models.AbstractModel):
         """Datos del plan del cliente si la compañía que se está cargando (o su
         compañía principal) eligió «Plan del cliente» y tiene una plantilla validada;
         None si se carga el plan estándar."""
-        company = self.env.company.root_id
-        if company.l10n_py_modo_plan != 'plantilla':
-            return None
-        plantilla = company.l10n_py_plantilla_id
-        if not plantilla or plantilla.state == 'error':
-            return None
-        return json.loads(plantilla.datos) if plantilla.datos else None
+        return datos_plantilla_cliente(self.env)
 
     def _parse_csv(self, template_code, model, module=None):
         """Punto único por el que Odoo lee cuentas, grupos, impuestos, posiciones fiscales

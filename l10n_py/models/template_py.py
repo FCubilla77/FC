@@ -3,6 +3,14 @@ from odoo import models
 from odoo.addons.account.models.chart_template import template
 
 from . import plantilla_excel as excel
+from .chart_template_plantilla import datos_plantilla_cliente
+
+
+def _rol_cuenta(datos, clave):
+    """Id de la cuenta que cumple un rol: del plan estándar (datos None) o de la plantilla."""
+    if datos is None:
+        return excel.ROLES_POR_CLAVE[clave][4]
+    return excel.id_rol(datos, clave)
 
 
 class AccountChartTemplate(models.AbstractModel):
@@ -14,19 +22,16 @@ class AccountChartTemplate(models.AbstractModel):
     # Un rol vacío en el Excel no se informa: Odoo crea entonces su propia cuenta.
     # ------------------------------------------------------------------
     def _py_cuenta_rol(self, clave):
-        datos = self._l10n_py_datos_plantilla()
-        if datos is None:
-            return excel.ROLES_POR_CLAVE[clave][4]
-        return excel.id_rol(datos, clave)
+        return _rol_cuenta(datos_plantilla_cliente(self.env), clave)
 
     def _py_impuesto_defecto(self, uso):
-        datos = self._l10n_py_datos_plantilla()
+        datos = datos_plantilla_cliente(self.env)
         if datos is None:
             return {'Venta': 'tax_iva_10_ventas', 'Compra': 'tax_iva_10_compras'}[uso]
         return excel.id_impuesto_defecto(datos, uso)
 
     def _py_parametro(self, clave, estandar):
-        datos = self._l10n_py_datos_plantilla()
+        datos = datos_plantilla_cliente(self.env)
         return estandar if datos is None else datos['parametros'].get(clave) or None
 
     @template('py')
@@ -41,14 +46,17 @@ class AccountChartTemplate(models.AbstractModel):
         automática de "próximo código" al crear una cuenta nueva manualmente
         puede no salir perfectamente formateada.
         """
-        datos = self._l10n_py_datos_plantilla()
+        # IMPORTANTE: esta función se ejecuta también con l10n_py sin instalar (Odoo arma la
+        # lista de paquetes fiscales); no debe llamar a métodos de la clase, solo a
+        # funciones de módulo y a `self.env`.
+        datos = datos_plantilla_cliente(self.env)
         # Con el plan del cliente el relleno de ceros de Odoo se anula: 'code_digits' es el
         # largo del código más largo, así ningún código se altera.
         valores = {
             'name': 'Paraguay - Plan de Cuentas',
             'code_digits': '13' if datos is None else str(excel.code_digits(datos)),
-            'property_account_receivable_id': self._py_cuenta_rol('cuenta_cobrar'),
-            'property_account_payable_id': self._py_cuenta_rol('cuenta_pagar'),
+            'property_account_receivable_id': _rol_cuenta(datos, 'cuenta_cobrar'),
+            'property_account_payable_id': _rol_cuenta(datos, 'cuenta_pagar'),
         }
         return {k: v for k, v in valores.items() if v}
 

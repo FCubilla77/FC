@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     "name": "Paraguay - Contabilidad",
-    "version": "2026.19.021",
+    "version": "2026.19.022",
     "category": "Accounting/Localizations/Account Charts",
     "license": "OPL-1",
     "author": "FC_Py",
