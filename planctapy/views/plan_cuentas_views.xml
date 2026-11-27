@@ -48,7 +48,9 @@
             <field name="name">Plan de Cuentas LPy</field>
             <field name="model_id" ref="model_planctapy_plan_cuentas"/>
             <field name="state">code</field>
+            <field name="path">plan-cuentas-lpy</field>
             <field name="code">action = model.action_open_report()</field>
+            <field name="group_ids" eval="[(4, ref('account.group_account_readonly')), (4, ref('account.group_account_manager'))]"/>
         </record>
 
         <menuitem id="menu_planctapy_plan_cuentas"

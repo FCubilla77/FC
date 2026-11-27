@@ -1,28 +1,28 @@
 # -*- coding: utf-8 -*-
 from odoo import api, fields, models
 
-# Misma lista de valores que account.account.account_type (Odoo 19), copiada
-# aquí para no depender de que ese modelo esté cargado al definir el campo.
+# Mismos valores que account.account.account_type (Odoo 19), con las etiquetas
+# de la traducción estándar de Odoo al español.
 PLANCTAPY_ACCOUNT_TYPE_SELECTION = [
-    ('asset_receivable', 'Receivable'),
-    ('asset_cash', 'Bank and Cash'),
-    ('asset_current', 'Current Assets'),
-    ('asset_non_current', 'Non-current Assets'),
-    ('asset_prepayments', 'Prepayments'),
-    ('asset_fixed', 'Fixed Assets'),
-    ('liability_payable', 'Payable'),
-    ('liability_credit_card', 'Credit Card'),
-    ('liability_current', 'Current Liabilities'),
-    ('liability_non_current', 'Non-current Liabilities'),
-    ('equity', 'Equity'),
-    ('equity_unaffected', 'Current Year Earnings'),
-    ('income', 'Income'),
-    ('income_other', 'Other Income'),
-    ('expense', 'Expenses'),
-    ('expense_other', 'Other Expenses'),
-    ('expense_depreciation', 'Depreciation'),
-    ('expense_direct_cost', 'Cost of Revenue'),
-    ('off_balance', 'Off-Balance Sheet'),
+    ('asset_receivable', 'Por cobrar'),
+    ('asset_cash', 'Banco y efectivo'),
+    ('asset_current', 'Activos corrientes'),
+    ('asset_non_current', 'Activos no corrientes'),
+    ('asset_prepayments', 'Prepagos'),
+    ('asset_fixed', 'Activos fijos'),
+    ('liability_payable', 'Por pagar'),
+    ('liability_credit_card', 'Tarjeta de crédito'),
+    ('liability_current', 'Pasivos corrientes'),
+    ('liability_non_current', 'Pasivos no corrientes'),
+    ('equity', 'Capital neto'),
+    ('equity_unaffected', 'Ganancias del año actual'),
+    ('income', 'Ingreso'),
+    ('income_other', 'Otros ingresos'),
+    ('expense', 'Gastos'),
+    ('expense_other', 'Otros gastos'),
+    ('expense_depreciation', 'Depreciación'),
+    ('expense_direct_cost', 'Coste de ingresos'),
+    ('off_balance', 'Hoja fuera de balance'),
 ]
 
 
