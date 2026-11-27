@@ -21,6 +21,8 @@
                     <field name="company_id" groups="base.group_multi_company" optional="show"/>
                     <button name="action_open_account" type="object" string="Abrir cuenta"
                             icon="fa-external-link" invisible="tipo != 'imputable'"/>
+                    <button name="action_cambiar_grupo" type="object" string="Cambiar grupo"
+                            icon="fa-exchange" invisible="tipo != 'imputable'"/>
                 </list>
             </field>
         </record>

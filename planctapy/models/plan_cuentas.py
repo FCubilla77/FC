@@ -1,29 +1,6 @@
 # -*- coding: utf-8 -*-
 from odoo import api, fields, models
-
-# Mismos valores que account.account.account_type (Odoo 19), con las etiquetas
-# de la traducción estándar de Odoo al español.
-PLANCTAPY_ACCOUNT_TYPE_SELECTION = [
-    ('asset_receivable', 'Por cobrar'),
-    ('asset_cash', 'Banco y efectivo'),
-    ('asset_current', 'Activos corrientes'),
-    ('asset_non_current', 'Activos no corrientes'),
-    ('asset_prepayments', 'Prepagos'),
-    ('asset_fixed', 'Activos fijos'),
-    ('liability_payable', 'Por pagar'),
-    ('liability_credit_card', 'Tarjeta de crédito'),
-    ('liability_current', 'Pasivos corrientes'),
-    ('liability_non_current', 'Pasivos no corrientes'),
-    ('equity', 'Capital neto'),
-    ('equity_unaffected', 'Ganancias del año actual'),
-    ('income', 'Ingreso'),
-    ('income_other', 'Otros ingresos'),
-    ('expense', 'Gastos'),
-    ('expense_other', 'Otros gastos'),
-    ('expense_depreciation', 'Depreciación'),
-    ('expense_direct_cost', 'Coste de ingresos'),
-    ('off_balance', 'Hoja fuera de balance'),
-]
+from odoo.exceptions import UserError
 
 
 def _info_grupo(grupo):
@@ -61,7 +38,7 @@ class PlanctapyPlanCuentas(models.Model):
     )
     nivel = fields.Integer(string='Nivel', readonly=True)
     account_type = fields.Selection(
-        PLANCTAPY_ACCOUNT_TYPE_SELECTION, string='Tipo de cuenta', readonly=True)
+        related='account_id.account_type', string='Tipo de cuenta', readonly=True)
     group_name = fields.Char(string='Grupo', readonly=True)
     raiz_id = fields.Many2one('account.group', string='Grupo raíz', readonly=True)
     account_id = fields.Many2one('account.account', string='Cuenta', readonly=True)
@@ -80,6 +57,29 @@ class PlanctapyPlanCuentas(models.Model):
             'res_id': self.account_id.id,
             'view_mode': 'form',
             'target': 'current',
+        }
+
+    def action_cambiar_grupo(self):
+        """Abre el asistente para cambiar el grupo de la cuenta de la fila. El
+        grupo de una cuenta lo determina su código (rango de prefijos del grupo),
+        por lo que el asistente cambia el código de la cuenta."""
+        self.ensure_one()
+        if not self.account_id:
+            raise UserError('Solo se puede cambiar el grupo de una cuenta imputable.')
+        cuenta = self.account_id.with_company(self.company_id)
+        return {
+            'type': 'ir.actions.act_window',
+            'name': 'Cambiar grupo',
+            'res_model': 'planctapy.cambiar_grupo.wizard',
+            'view_mode': 'form',
+            'views': [(False, 'form')],
+            'target': 'new',
+            'context': {
+                'default_account_id': cuenta.id,
+                'default_company_id': self.company_id.id,
+                'default_codigo_actual': cuenta.code,
+                'default_grupo_actual_id': cuenta.group_id.id,
+            },
         }
 
     @api.model
@@ -120,7 +120,6 @@ class PlanctapyPlanCuentas(models.Model):
                     'name': cuenta.name,
                     'tipo': 'imputable',
                     'nivel': nivel + 1,
-                    'account_type': cuenta.account_type,
                     'group_name': cuenta.group_id.name or '',
                     'raiz_id': raiz.id,
                     'account_id': cuenta.id,

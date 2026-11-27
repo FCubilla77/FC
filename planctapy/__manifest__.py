@@ -12,7 +12,7 @@
         * Grupos de Cuenta: alta, edición y consulta de los grupos de cuenta.
         * Plan de Cuentas LPy: listado jerárquico de Títulos (grupos) e
           Imputables (cuentas), con nivel, grupo raíz y acceso directo a la
-          ficha de cada cuenta.
+          ficha de cada cuenta y asistente para cambiar el grupo de una cuenta.
 
         Compatible con Odoo 19 Community y Enterprise.
     """,
@@ -23,6 +23,7 @@
         "security/ir.model.access.csv",
         "security/planctapy_security.xml",
         "views/plan_cuentas_views.xml",
+        "views/cambiar_grupo_wizard_views.xml",
         "views/account_group_menu.xml",
     ],
     "installable": True,

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <record id="view_planctapy_cambiar_grupo_wizard_form" model="ir.ui.view">
+            <field name="name">planctapy.cambiar_grupo.wizard.form</field>
+            <field name="model">planctapy.cambiar_grupo.wizard</field>
+            <field name="arch" type="xml">
+                <form string="Cambiar grupo de la cuenta">
+                    <sheet>
+                        <group>
+                            <group string="Cuenta">
+                                <field name="account_id" force_save="1" options="{'no_open': True}"/>
+                                <field name="company_id" force_save="1" groups="base.group_multi_company" options="{'no_open': True}"/>
+                                <field name="codigo_actual" force_save="1"/>
+                                <field name="grupo_actual_id" force_save="1" options="{'no_open': True}"/>
+                            </group>
+                            <group string="Nuevo grupo">
+                                <field name="nuevo_group_id"
+                                       domain="[('company_id', 'parent_of', company_id)]"
+                                       options="{'no_create': True, 'no_open': True}"/>
+                                <field name="prefijo_desde"/>
+                                <field name="prefijo_hasta"/>
+                                <field name="codigo_nuevo"/>
+                            </group>
+                        </group>
+                        <div class="text-muted">
+                            El grupo de una cuenta lo determina su código. Para cambiarla de grupo,
+                            ingrese un código nuevo que pertenezca al rango del grupo elegido.
+                            El cambio de código se aplica a todas las compañías que comparten la
+                            misma compañía raíz y no modifica los asientos existentes.
+                        </div>
+                    </sheet>
+                    <footer>
+                        <button name="action_confirmar" type="object" string="Cambiar grupo"
+                                class="btn-primary" data-hotkey="q"/>
+                        <button string="Cancelar" special="cancel" data-hotkey="x"/>
+                    </footer>
+                </form>
+            </field>
+        </record>
+    </data>
+</odoo>
