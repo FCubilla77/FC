@@ -16,7 +16,7 @@
                   name="Grupos de Cuenta"
                   action="action_planctapy_account_group"
                   parent="account.account_account_menu"
-                  groups="account.group_account_readonly"
+                  groups="account.group_account_readonly,account.group_account_manager"
                   sequence="2"/>
     </data>
 </odoo>

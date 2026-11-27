@@ -55,7 +55,7 @@
                   name="Plan de Cuentas LPy"
                   parent="account.account_account_menu"
                   action="action_planctapy_plan_cuentas"
-                  groups="account.group_account_readonly"
+                  groups="account.group_account_readonly,account.group_account_manager"
                   sequence="3"/>
 
     </data>

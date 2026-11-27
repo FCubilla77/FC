@@ -1,4 +1,5 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_planctapy_plan_cuentas_readonly,planctapy.plan_cuentas.readonly,model_planctapy_plan_cuentas,account.group_account_readonly,1,0,0,0
+access_planctapy_plan_cuentas_manager,planctapy.plan_cuentas.manager,model_planctapy_plan_cuentas,account.group_account_manager,1,0,0,0
 access_planctapy_account_account_readonly,planctapy.account.account.readonly,account.model_account_account,account.group_account_readonly,1,1,1,0
 access_planctapy_account_group_readonly,planctapy.account.group.readonly,account.model_account_group,account.group_account_readonly,1,1,1,0
