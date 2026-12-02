@@ -489,7 +489,61 @@ def check_exencion_instalacion():
 
 
 # ---------------------------------------------------------------------------
-# 16. Separación entre numeración física y electrónica
+# 16. Campos obligatorios agregados a tablas nativas
+# ---------------------------------------------------------------------------
+def check_required_sin_default():
+    """Un campo `required=True` SIN `default` agregado a un modelo NATIVO rompe la
+    instalación en silencio.
+
+    El modelo nativo ya tiene filas cuando local_py agrega la columna (account crea
+    términos de pago, diarios, etc. al instalarse). Odoo no tiene con qué rellenarla,
+    no puede aplicar el NOT NULL —lo informa en el log y sigue—, y esas filas quedan
+    con el campo vacío. Lo grave es que el módulo queda instalado y el problema solo
+    aparece después, en los datos: así pasó con
+    `account.payment.term.local_py_condicion`, que dejó sin «Código Condición de
+    Venta/Compra» a Marangatu y Tesaka.
+
+    En un modelo PROPIO de local_py no hay problema: la tabla nace vacía."""
+    for f in ARCHIVOS_PY:
+        try:
+            arbol = ast.parse(leer(f))
+        except SyntaxError:
+            continue
+        for cls in [n for n in ast.walk(arbol) if isinstance(n, ast.ClassDef)]:
+            heredado = None
+            for st in cls.body:
+                if (isinstance(st, ast.Assign) and isinstance(st.targets[0], ast.Name)
+                        and st.targets[0].id == '_name'
+                        and isinstance(st.value, ast.Constant)):
+                    heredado = None
+                    break
+                if (isinstance(st, ast.Assign) and isinstance(st.targets[0], ast.Name)
+                        and st.targets[0].id == '_inherit'
+                        and isinstance(st.value, ast.Constant)):
+                    heredado = st.value.value
+            if not heredado:
+                continue
+            for st in cls.body:
+                if not (isinstance(st, ast.Assign) and isinstance(st.targets[0], ast.Name)
+                        and isinstance(st.value, ast.Call)
+                        and isinstance(st.value.func, ast.Attribute)
+                        and getattr(st.value.func.value, 'id', '') == 'fields'):
+                    continue
+                kw = {k.arg: k.value for k in st.value.keywords if k.arg}
+                requerido = kw.get('required')
+                es_requerido = (isinstance(requerido, ast.Constant)
+                                and requerido.value is True)
+                # Un campo calculado o related no necesita default: lo llena el compute.
+                calculado = 'compute' in kw or 'related' in kw
+                if es_requerido and 'default' not in kw and not calculado:
+                    err("[instalación] %s.%s es required=True sin default sobre el modelo "
+                        "nativo '%s': las filas que ya existan van a quedar en NULL, Odoo "
+                        "no va a poder aplicar el NOT NULL y el dato va a faltar en "
+                        "silencio" % (heredado, st.targets[0].id, heredado))
+
+
+# ---------------------------------------------------------------------------
+# 17. Separación entre numeración física y electrónica
 # ---------------------------------------------------------------------------
 def check_numeracion_fisica():
     """local_py numera únicamente los Diarios FÍSICOS; los electrónicos los
@@ -560,7 +614,7 @@ def check_numeracion_fisica():
 
 
 # ---------------------------------------------------------------------------
-# 17. Plantilla Excel de configuración
+# 18. Plantilla Excel de configuración
 # ---------------------------------------------------------------------------
 def check_plantilla():
     """Un typo en los nombres de campo de la plantilla no se vería hasta APLICARLA,
@@ -651,7 +705,7 @@ def check_plantilla():
 
 
 # ---------------------------------------------------------------------------
-# 18. Tipos de cuenta de Libro Inventario y Estado de Resultados
+# 19. Tipos de cuenta de Libro Inventario y Estado de Resultados
 # ---------------------------------------------------------------------------
 def check_tipos_de_cuenta():
     ruta = 'models/local_py_libro_report.py'
@@ -703,6 +757,7 @@ def main():
     check_csv_de_datos()
     check_reportes()
     check_exencion_instalacion()
+    check_required_sin_default()
     check_numeracion_fisica()
     check_plantilla()
     check_tipos_de_cuenta()

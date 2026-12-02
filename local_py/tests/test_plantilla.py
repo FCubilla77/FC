@@ -400,3 +400,72 @@ class TestNumeracionFisicaElectronica(TransactionCase):
             self.env['local_py.documento_anulado'].create({
                 'diario_id': self.diario_electronico.id,
                 'numero': '001-001-0000005', 'motivo': 'Prueba'})
+
+
+@tagged('post_install', '-at_install')
+class TestCondicionTerminoPago(TransactionCase):
+    """La Condición (Contado/Crédito) de los términos de pago alimenta el «Código
+    Condición de Venta/Compra» de Marangatu y Tesaka. Si queda vacía, esos archivos
+    salen sin ese dato y nadie se entera."""
+
+    def test_01_el_campo_tiene_default(self):
+        """Sin default, los términos que `account` ya creó quedan en NULL, Odoo no
+        puede aplicar el NOT NULL y el dato falta en silencio."""
+        campo = self.env['account.payment.term']._fields['local_py_condicion']
+        self.assertTrue(campo.required)
+        self.assertTrue(campo.default, "local_py_condicion tiene que tener un default.")
+
+    def test_02_ningun_termino_de_pago_quedo_sin_condicion(self):
+        sin_condicion = self.env['account.payment.term'].with_context(
+            active_test=False).search([('local_py_condicion', '=', False)])
+        self.assertFalse(
+            sin_condicion,
+            "Estos términos de pago quedaron sin Condición y van a salir sin «Código "
+            "Condición» en Marangatu y Tesaka: %s" % sin_condicion.mapped('name'))
+
+    def test_03_un_termino_nuevo_nace_con_condicion(self):
+        termino = self.env['account.payment.term'].create({'name': 'Prueba local_py'})
+        self.assertEqual(termino.local_py_condicion, 'contado')
+
+    def test_04_la_clasificacion_distingue_contado_de_credito(self):
+        """Regla de la Tabla 2 de Marangatu: es Contado el que vence el mismo día."""
+        from odoo.addons.local_py.hooks import _clasificar_condicion_terminos_pago
+        Line = self.env['account.payment.term.line']
+        campo_dias = next((c for c in ('nb_days', 'days') if c in Line._fields), None)
+        if not campo_dias:
+            self.skipTest("Esta versión de Odoo no tiene el campo de días esperado.")
+        contado = self.env['account.payment.term'].create({
+            'name': 'Contado local_py', 'line_ids': [(0, 0, {'value': 'percent',
+                                                             'value_amount': 100.0,
+                                                             campo_dias: 0})]})
+        credito = self.env['account.payment.term'].create({
+            'name': 'Crédito local_py', 'line_ids': [(0, 0, {'value': 'percent',
+                                                             'value_amount': 100.0,
+                                                             campo_dias: 30})]})
+        self.assertEqual(contado.local_py_condicion, 'contado')
+        self.assertEqual(credito.local_py_condicion, 'contado')  # el default
+        _clasificar_condicion_terminos_pago(self.env)
+        self.assertEqual(contado.local_py_condicion, 'contado')
+        self.assertEqual(credito.local_py_condicion, 'credito')
+
+    def test_05_la_clasificacion_no_pisa_lo_elegido_a_mano(self):
+        from odoo.addons.local_py.hooks import _clasificar_condicion_terminos_pago
+        Line = self.env['account.payment.term.line']
+        campo_dias = next((c for c in ('nb_days', 'days') if c in Line._fields), None)
+        if not campo_dias:
+            self.skipTest("Esta versión de Odoo no tiene el campo de días esperado.")
+        # Un término a 30 días que el usuario decidió marcar como Crédito ya está
+        # bien; y uno a 0 días marcado a mano como Crédito no se vuelve Contado.
+        manual = self.env['account.payment.term'].create({
+            'name': 'Manual local_py', 'local_py_condicion': 'credito',
+            'line_ids': [(0, 0, {'value': 'percent', 'value_amount': 100.0,
+                                 campo_dias: 0})]})
+        _clasificar_condicion_terminos_pago(self.env)
+        self.assertEqual(manual.local_py_condicion, 'credito',
+                         "La Condición elegida a mano no se tiene que pisar.")
+
+    def test_06_marangatu_y_tesaka_reciben_la_condicion(self):
+        """Control de que el dato llega a destino, que es el motivo de todo esto."""
+        from odoo.addons.local_py.models.account_move_marangatu import CONDICION_CODE_MAP
+        self.assertIn('contado', CONDICION_CODE_MAP)
+        self.assertIn('credito', CONDICION_CODE_MAP)
