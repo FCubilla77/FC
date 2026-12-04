@@ -41,7 +41,7 @@
     "author": "FC_Py",
     "website": "http://www.www.com.py",
     "category": "Localización",
-    "version": "2026.19.018",
+    "version": "2026.19.019",
     "license": "OPL-1",
     # Una sola dependencia, y es nativa de Odoo.
     #

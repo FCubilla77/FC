@@ -6,6 +6,10 @@
 from . import fe_py_licencia
 from . import fe_py_licencia_mixin
 
+# -- Contrato con el origen del Documento Electrónico ------------------
+# Antes de account_move y de fe_py_documento_electronico, que lo heredan.
+from . import fe_py_mixin_origen
+
 # -- Catálogos y configuración propios de FE_Py ------------------------
 from . import fe_py_catalogos
 from . import fe_py_configuracion

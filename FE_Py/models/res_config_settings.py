@@ -25,3 +25,27 @@ class ResConfigSettings(models.TransientModel):
         related='company_id.fe_py_licencia_vencimiento', readonly=True)
     fe_py_licencia_estado = fields.Selection(
         related='company_id.fe_py_licencia_estado', readonly=True)
+
+    # ------------------------------------------------------------------
+    # Funcionalidades opcionales
+    #
+    # Un campo module_<nombre> es el mecanismo estándar de Odoo: al
+    # tildarlo y guardar, instala ese módulo. FE_Py solo nombra al módulo
+    # como texto, así que NO se crea ninguna dependencia — el módulo
+    # sigue dependiendo únicamente de account.
+    # ------------------------------------------------------------------
+    module_fe_py_remision = fields.Boolean(
+        string='Remisión Electrónica',
+        help='Habilita la emisión de Notas de Remisión Electrónicas '
+             '(iTiDE 7) desde las Entregas y los Traslados Internos.\n\n'
+             'IMPORTANTE:\n'
+             '• Si la base no tiene Inventario instalado, al activar esta '
+             'opción Odoo lo instala, porque la remisión sale de las '
+             'operaciones de Inventario y sin ellas no hay nada que '
+             'remitir.\n'
+             '• Desactivar esta opción DESINSTALA el módulo y borra sus '
+             'datos: remisiones emitidas, vehículos y la tipificación de '
+             'transporte de los Contactos. No hacerlo sin respaldo.\n'
+             '• El módulo fe_py_remision tiene que estar en el servidor. '
+             'Si no está, activar la opción da error.',
+    )

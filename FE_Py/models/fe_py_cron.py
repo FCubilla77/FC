@@ -48,7 +48,7 @@ class FePyDocumentoElectronico(models.Model):
                     "FE_Py: el cron de reintento no pudo procesar el "
                     "Documento Electrónico %s (comprobante %s) — sigue "
                     "esperando el próximo ciclo.",
-                    doc.id, doc.move_id.display_name, exc_info=True,
+                    doc.id, doc.display_name, exc_info=True,
                 )
 
 

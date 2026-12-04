@@ -139,7 +139,7 @@ class FePyDocumentoElectronicoLog(models.Model):
         if self.move_id:
             return {
                 'type': 'ir.actions.act_window',
-                'name': self.move_id.display_name,
+                'name': self.display_name,
                 'res_model': 'account.move',
                 'res_id': self.move_id.id,
                 'view_mode': 'form',

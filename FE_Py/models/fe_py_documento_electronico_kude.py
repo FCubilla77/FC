@@ -49,7 +49,7 @@ class FePyDocumentoElectronico(models.Model):
                 raise exceptions.UserError(
                     'Solo se puede generar el KuDE de un Documento '
                     'Electrónico Aprobado (estado actual de %s: %s).'
-                    % (doc.move_id.display_name,
+                    % (doc.display_name,
                        dict(doc._fields['estado'].selection).get(doc.estado))
                 )
             doc._fe_py_generar_kude()
@@ -123,7 +123,7 @@ class FePyDocumentoElectronico(models.Model):
 
     def _fe_py_get_consulta_url_base(self):
         self.ensure_one()
-        config = self.env['fe_py.configuracion']._get_config(self.move_id.company_id)
+        config = self.env['fe_py.configuracion']._get_config(self.company_id)
         return config.fe_py_get_url('consulta')
 
     def _fe_py_get_tipo_documento_display(self):
@@ -163,7 +163,7 @@ class FePyDocumentoElectronico(models.Model):
     def _fe_py_get_actividades_economicas(self):
         """Actividades económicas de la Compañía, para el encabezado."""
         self.ensure_one()
-        config = self.env['fe_py.configuracion']._get_config(self.move_id.company_id)
+        config = self.env['fe_py.configuracion']._get_config(self.company_id)
         return ' / '.join(config.actividad_economica_ids.mapped('name'))
 
     def _fe_py_formato_gs(self, valor):
@@ -209,7 +209,7 @@ class FePyDocumentoElectronico(models.Model):
             )
         digest_value = digest_el.text
 
-        company = self.move_id.company_id
+        company = self.company_id
         journal = self.move_id.journal_id
         idcsc, csc = journal.fe_py_get_idcsc_csc()
         if not (idcsc and csc):

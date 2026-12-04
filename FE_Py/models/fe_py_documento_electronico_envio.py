@@ -61,7 +61,7 @@ class FePyDocumentoElectronico(models.Model):
                 raise exceptions.UserError(
                     'No se puede enviar: el Documento Electrónico de %s está '
                     'en estado "%s". Primero hay que Generar el XML y Firmarlo.'
-                    % (doc.move_id.display_name, dict(doc._fields['estado'].selection).get(doc.estado))
+                    % (doc.display_name, dict(doc._fields['estado'].selection).get(doc.estado))
                 )
             doc._fe_py_enviar_de_sincrono()
         return True
@@ -71,7 +71,7 @@ class FePyDocumentoElectronico(models.Model):
         if not self.xml_firmado:
             raise exceptions.UserError('No hay XML firmado para enviar.')
 
-        company = self.move_id.company_id
+        company = self.company_id
         ambiente = company.fe_py_ambiente
         d_id = self.env['ir.sequence'].sudo().next_by_code('fe_py.envio.did') or str(self.id)
         soap_request = self._fe_py_construir_soap_envio(d_id)
@@ -140,7 +140,7 @@ class FePyDocumentoElectronico(models.Model):
             except Exception as ex:
                 _logger.warning(
                     "FE_Py: no se pudo armar el XML final de %s: %s",
-                    self.move_id.display_name, ex, exc_info=True,
+                    self.display_name, ex, exc_info=True,
                 )
                 self.env['fe_py.documento_electronico.log'].sudo().create({
                     'documento_id': self.id,

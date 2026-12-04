@@ -89,17 +89,35 @@ class AccountJournal(models.Model):
             return False
         return '%s%07d' % (numero[:8], correlativo + 1)
 
-    def _fe_py_correlativo_maximo_usado(self):
-        """Mayor correlativo ya asignado a un comprobante de este Diario,
-        o None si todavía no hay ninguno."""
+    def _fe_py_modelo_numerado(self):
+        """(modelo, campo) donde viven los números ya usados de este Diario.
+
+        Para Factura, Nota de Crédito y Nota de Débito es account.move, y
+        el campo sale del Mapeo de Datos porque el número lo administra
+        la localización instalada.
+
+        Un módulo que numere otro tipo de documento extiende este método
+        y devuelve su propio modelo. Es el único punto que hay que tocar:
+        el cálculo del próximo número, el salteo de los anulados y el
+        control del tope del rango siguen siendo los mismos.
+        """
         self.ensure_one()
-        campo = self.env['fe_py.mapeo']._mapa().get('move_nro_documento')
-        if not campo or campo not in self.env['account.move']._fields:
+        return 'account.move', self.env['fe_py.mapeo']._mapa().get('move_nro_documento')
+
+    def _fe_py_correlativo_maximo_usado(self):
+        """Mayor correlativo ya asignado en este Diario, o None si todavía
+        no hay ninguno."""
+        self.ensure_one()
+        modelo, campo = self._fe_py_modelo_numerado()
+        if not modelo or not campo or modelo not in self.env:
             return None
-        moves = self.env['account.move'].sudo().search([
+        Modelo = self.env[modelo]
+        if campo not in Modelo._fields:
+            return None
+        registros = Modelo.sudo().search([
             ('journal_id', '=', self.id), (campo, '!=', False),
         ])
-        correlativos = [c for c in (self._fe_py_correlativo(m[campo]) for m in moves)
+        correlativos = [c for c in (self._fe_py_correlativo(r[campo]) for r in registros)
                         if c is not None]
         return max(correlativos) if correlativos else None
 

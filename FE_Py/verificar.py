@@ -268,7 +268,12 @@ def campos_por_modelo():
         src = open(path, encoding='utf-8').read()
         for cm in re.finditer(r"class \w+\([^)]*\):(.*?)(?=\nclass |\Z)", src, re.S):
             cuerpo = cm.group(1)
-            mm = re.search(r"_(?:name|inherit)\s*=\s*'([^']+)'", cuerpo)
+            # El modelo es el _name, o el primer elemento del _inherit.
+            # _inherit acepta las dos formas: una cadena suelta, o una
+            # lista cuando además se suman mixins — por ejemplo
+            # _inherit = ['account.move', 'fe_py.mixin.origen'].
+            mm = (re.search(r"_name\s*=\s*'([^']+)'", cuerpo)
+                  or re.search(r"_inherit\s*=\s*\[?\s*'([^']+)'", cuerpo))
             if not mm:
                 continue
             modelo = mm.group(1)

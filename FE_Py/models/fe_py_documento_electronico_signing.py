@@ -48,14 +48,14 @@ class FePyDocumentoElectronico(models.Model):
                 raise exceptions.UserError(
                     'No se puede firmar: el Documento Electrónico de %s está '
                     'en estado "%s". Primero hay que generar el XML.'
-                    % (doc.move_id.display_name, dict(doc._fields['estado'].selection).get(doc.estado))
+                    % (doc.display_name, dict(doc._fields['estado'].selection).get(doc.estado))
                 )
             doc._fe_py_firmar_xml()
         return True
 
     def _fe_py_leer_certificado_compania(self):
         self.ensure_one()
-        company = self.move_id.company_id
+        company = self.company_id
         if not (company.fe_py_cert_path and company.fe_py_private_key_path):
             raise exceptions.UserError(
                 'La Compañía "%s" no tiene Certificado generado — ir a Ajustes > '

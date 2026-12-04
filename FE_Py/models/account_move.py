@@ -45,7 +45,7 @@ FE_PY_INFO_FISCO_MAX = 3000
 
 
 class AccountMove(models.Model):
-    _inherit = 'account.move'
+    _inherit = ['account.move', 'fe_py.mixin.origen']
 
     # ------------------------------------------------------------------
     # Puntero directo al Documento Electrónico (se completa una sola vez,
@@ -332,33 +332,57 @@ class AccountMove(models.Model):
         Crédito y Débito electrónicas, que de otro modo quedarían fuera.
         Se decide por el Tipo de Documento Electrónico propio de FE_Py
         (iTiDE 6 = Nota de débito, 5 = Nota de crédito), sin leer el
-        catálogo de ninguna localización."""
+        catálogo de ninguna localización.
+
+        Y además SACA los que no corresponden. Odoo ofrece todos los
+        Diarios de venta, así que sin este filtro un Diario de Nota de
+        Remisión —que es de tipo venta porque lleva su propio timbrado y
+        su propia numeración— aparecería para elegir en una factura de
+        cliente, y el XML saldría con el iTiDE equivocado.
+
+        Los Diarios sin Tipo de Documento Electrónico, y los marcados
+        como "No aplica" (sin código), no se tocan: son los de timbrado
+        físico, que administra la localización."""
         journals = super()._get_suitable_journal_ids(move_type, company)
         if move_type in ('out_invoice', 'out_refund'):
-            codigo = '6' if move_type == 'out_invoice' else '5'
+            # Factura y Nota de Débito comparten move_type en Odoo; la
+            # Nota de Crédito va por out_refund.
+            validos = ('1', '6') if move_type == 'out_invoice' else ('5',)
             company_id = (company or self.env.company).id
             extra = self.env['account.journal'].search([
                 ('company_id', '=', company_id),
                 ('type', '=', 'sale'),
-                ('fe_py_tipo_documento_id.codigo', '=', codigo),
+                ('fe_py_tipo_documento_id.codigo', 'in', validos),
             ])
             journals |= extra
+            journals = journals.filtered(
+                lambda j: not j.fe_py_tipo_documento_id
+                or not j.fe_py_tipo_documento_id.codigo
+                or j.fe_py_tipo_documento_id.codigo in validos
+            )
         return journals
 
     # ------------------------------------------------------------------
-    # dInfoFisc (B006) y el bloque de exportación
+    # Contrato con el Documento Electrónico (fe_py.mixin.origen)
     # ------------------------------------------------------------------
-    @api.model
-    def _fe_py_texto_una_linea(self, valor):
-        """Texto apto para un campo del XML.
+    def _fe_py_datos_de(self):
+        """Datos que el Documento Electrónico copia de la factura."""
+        self.ensure_one()
+        return {
+            'company': self.company_id,
+            'partner': self.partner_id,
+            'journal': self.journal_id,
+            'tipo_operacion': self.fe_py_tipo_operacion_id,
+            'numero': self.fe_py_nro_documento or self.name or '',
+            'etiqueta': self.name or '',
+        }
 
-        El Manual Técnico §7.2.4 prohíbe expresamente line-feed, carriage
-        return y tabulaciones dentro del contenido de los campos, así que
-        todo salto se convierte en un espacio y los espacios repetidos se
-        colapsan.
-        """
-        return ' '.join(str(valor or '').split())
-
+    # ------------------------------------------------------------------
+    # dInfoFisc (B006) y el bloque de exportación
+    #
+    # _fe_py_texto_una_linea() vive en fe_py.mixin.origen, porque la
+    # regla del §7.2.4 vale para cualquier documento, no solo la factura.
+    # ------------------------------------------------------------------
     def _fe_py_datos_exportacion(self):
         """[(etiqueta, valor)] con los datos del exportador, en el orden
         de la Nota Técnica N° 007.

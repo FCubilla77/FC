@@ -59,6 +59,23 @@
                                 </div>
                             </setting>
                         </block>
+
+                        <block title="Funcionalidades Opcionales" name="fe_py_opcionales">
+                            <setting string="Remisión Electrónica"
+                                     help="Notas de Remisión Electrónicas (iTiDE 7) desde las Entregas y los Traslados Internos de Inventario."
+                                     id="fe_py_setting_remision">
+                                <field name="module_fe_py_remision"/>
+                                <div class="text-muted" invisible="not module_fe_py_remision">
+                                    Si la base no tiene <b>Inventario</b> instalado, al guardar Odoo lo
+                                    instala: la remisión sale de las operaciones de Inventario y sin ellas
+                                    no hay nada que remitir.
+                                    <br/>
+                                    <b>Desactivar esta opción desinstala el módulo y borra sus datos</b>
+                                    — remisiones emitidas, vehículos y la tipificación de transporte de los
+                                    Contactos. No lo hagas sin respaldo.
+                                </div>
+                            </setting>
+                        </block>
                     </app>
                 </xpath>
             </field>

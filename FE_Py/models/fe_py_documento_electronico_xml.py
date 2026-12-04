@@ -106,7 +106,7 @@ class FePyDocumentoElectronico(models.Model):
     def _fe_py_config(self):
         """Configuración FEPy de la Compañía del comprobante."""
         self.ensure_one()
-        return self.env['fe_py.configuracion']._get_config(self.move_id.company_id)
+        return self.env['fe_py.configuracion']._get_config(self.company_id)
 
     def _fe_py_generar_cdc(self):
         self.ensure_one()
@@ -173,7 +173,7 @@ class FePyDocumentoElectronico(models.Model):
                     'No se puede generar el XML: el Documento Electrónico de %s '
                     'está en estado "%s". Solo se puede generar/regenerar en '
                     'Borrador, o luego de un Error de Comunicación o Rechazo.'
-                    % (doc.move_id.display_name, dict(doc._fields['estado'].selection).get(doc.estado))
+                    % (doc.display_name, dict(doc._fields['estado'].selection).get(doc.estado))
                 )
             # Se sincroniza siempre desde el comprobante antes de validar —
             # así, si el usuario corrigió el Motivo de Emisión después de
@@ -254,7 +254,8 @@ class FePyDocumentoElectronico(models.Model):
         _sub(g, 'iTipEmi', tipo_emi_codigo)
         _sub(g, 'dDesTipEmi', tipo_emision.name if tipo_emision else 'Normal')
         _sub(g, 'dCodSeg', cod_seg)
-        _sub(g, 'dInfoFisc', self.move_id._fe_py_info_fisco())
+        origen = self._fe_py_origen()
+        _sub(g, 'dInfoFisc', origen._fe_py_info_fisco() if origen else False)
 
     def _fe_py_xml_gTimb(self, de, journal, i_tide, d_des_tide):
         move = self.move_id
